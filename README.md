@@ -9,6 +9,19 @@ tags:
 - cpu-native
 - no-gpu
 - inspectable
+- real-time-learning
+- no-training
+- zero-shot
+- retrieval-augmented
+- sparse-matrix
+- multi-hop-reasoning
+- editable-knowledge
+- safety-by-knowledge
+- on-device
+- rlhf
+- question-answering
+- text-generation
+- reasoning
 license: apache-2.0
 pipeline_tag: text-generation
 ---
