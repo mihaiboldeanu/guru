@@ -1,158 +1,123 @@
 ---
-language:
-- en
-tags:
-- graph-reasoning
-- self-evolving
-- knowledge-graph
-- convergence
-- cpu-native
-- no-gpu
-- inspectable
-- real-time-learning
-- no-training
-- zero-shot
-- retrieval-augmented
-- sparse-matrix
-- multi-hop-reasoning
-- editable-knowledge
-- safety-by-knowledge
-- on-device
-- rlhf
-- question-answering
-- text-generation
-- reasoning
 license: apache-2.0
+tags:
+  - graph-reasoning
+  - non-neural
+  - cpu-native
+  - explainable-ai
+  - vector-symbolic
+language:
+  - en
+  - multilingual
+library_name: webmind
 pipeline_tag: text-generation
 ---
 
-# Guru — The Self-Evolving Reasoning Engine
+# webmind-brain-v1
 
-**A new AI architecture that learns from every conversation. No GPU. No gradient descent. No fixed weights.**
+A graph-based reasoning engine. Not a neural network. No gradient descent. No GPU required.
 
-Guru is a graph-based reasoning engine that combines retrieval, convergence-based multi-hop reasoning, and real-time learning into a single system. Unlike transformers, Guru's knowledge is stored as an editable graph — you can inspect every reasoning step, delete facts instantly, and teach it new knowledge through its API.
+The brain learns by building a co-occurrence graph over word vectors, then reasons by converging through the graph. Every answer has a traceable source. Knowledge is editable and deletable.
 
-## Key Results
+## Quick Start
 
-| Metric | Value |
-|--------|-------|
-| Exact Match | 87.0% (after RLHF) |
-| Token F1 | 0.886 |
-| Avg Latency | 32ms |
-| Model Size | 54MB (CSR) + 1.8GB (LMDB) |
-| Parameters | 0 (no neural network) |
-| GPU Required | No |
+```bash
+pip install numpy fastapi uvicorn lmdb
+```
 
-## What Makes Guru Different
+```python
+from webmind import Brain
 
-- **Self-evolving**: Every conversation improves the model. No retraining needed.
-- **Inspectable**: Every answer traces back to specific knowledge — no black box.
-- **Editable**: Delete a fact and it's gone. No retraining. Instant.
-- **CPU-native**: Runs on any device. 54MB core model fits on a phone.
-- **Honest**: Says "I don't know" when it doesn't. No hallucination.
-- **Safe by knowledge**: Safety is taught, not hardcoded.
+brain = Brain.from_pretrained("webmind/webmind-brain-v1")
+
+# Teach it something
+brain.teach("Paris is the capital of France")
+brain.teach("London is the capital of England")
+
+# Ask
+result = brain.ask("capital of France")
+print(result["answer"])      # paris capital france
+print(result["confidence"])  # 0.85
+print(result["strategy"])    # convergence / co-occurrence / abstain
+
+# Generate fluent text
+gen = brain.generate("Tell me about France", max_tokens=20, temperature=0.7)
+print(gen["text"])
+
+# Save
+brain.flush()
+```
+
+## OpenAI-Compatible Server
+
+```bash
+python serve.py
+# Then:
+curl http://localhost:8000/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -d '{"messages": [{"role": "user", "content": "capital of france"}]}'
+```
+
+Supports streaming (`"stream": true`), the `/v1/models` endpoint, and `/health`.
 
 ## Architecture
 
 ```
-Query → Tier 1: Q→A direct lookup (instant, from corrections)
-      → Tier 2: Tokenize → Convergence Loop (multi-hop graph traversal)
-                          → Sentence Retrieval (full text from LMDB)
-                          → Sparse Search (co-occurrence scoring)
-      → Auto-learn: teach(query) adds edges to WAL
-      → WAL persists to LMDB (background, every 5s)
+Input -> Tokenize -> Encode (co-occurrence vectors)
+      -> Convergence Loop (multi-hop reasoning in vector space)
+      -> Co-occurrence Search (complementary sparse signal)
+      -> Sentence Disambiguation
+      -> Template or Concept-Chain Output
 ```
 
-### Components
-- **CSR (Compressed Sparse Row)**: Memory-mapped co-occurrence graph. 304K words, 7M edges, 54MB.
-- **WAL (Write-Ahead Log)**: Real-time edge updates from teach/correct. Persists to LMDB.
-- **Q→A Map**: Direct question→answer lookup with LRU cache. Unlimited on disk.
-- **Convergence Loop**: Multi-hop reasoning via sparse matrix-vector multiply (scipy).
-- **Sentence Store**: Full original text for grammatical output.
+Key properties:
+- **Co-occurrence graph**: words that appear together pull toward each other in a sparse matrix
+- **Convergence loop**: iteratively search the graph, blending discovered concepts back into the query until the output stabilizes
+- **Dual retrieval**: dense neuron search + sparse co-occurrence search race in parallel
+- **Successor chains**: each word neuron stores its top-10 successors for generation
+- **Confidence tracking**: every neuron has a confidence score that grows when useful and shrinks when not
+- **LSH vocabulary filter**: locality-sensitive hashing over MiniLM embeddings for garbage detection, morphological linking ("gravitational"→"gravity"), vocabulary dedup, and O(1) semantic search
 
-## Quick Start
+## What It Is Good At
 
-```python
-from brain_csr_adapter import BrainCSR
+- Factual Q&A with traceable sources
+- Multi-hop reasoning (convergence crosses concept boundaries)
+- Incremental learning (teach new facts at runtime, no retraining)
+- Honest failure (says "I don't know" when it doesn't converge)
+- Knowledge editing (delete a neuron = delete a fact)
 
-# Load Guru
-brain = BrainCSR(db_path="./guru-v1")
+## What It Is Not Good At
 
-# Ask a question
-result = brain.ask("What is the capital of France?")
-print(result["answer"])  # "The capital of France is Paris."
-print(result["strategy"])  # "qa_direct" or "sentence_chain"
+- Fluent prose generation (output is concept-oriented, not grammatically polished)
+- Creative writing
+- Long-form text
+- Tasks requiring deep syntactic understanding
 
-# Teach it something new
-brain.teach("The speed of light is 299,792,458 meters per second.")
+## Training Data
 
-# Correct a wrong answer
-brain.correct("Who invented the telephone?", "Alexander Graham Bell invented the telephone.")
+This model ships empty. It learns from what you teach it. The `from_pretrained` download includes the graph structure and vocabulary but no pre-loaded knowledge.
 
-# Next time you ask, it knows
-result = brain.ask("Who invented the telephone?")
-print(result["answer"])  # "Alexander Graham Bell invented the telephone."
+For evaluation, we tested on HotPotQA (200 train, 50 test) achieving 72% exact match with word neurons + successor chains.
 
-# Close (persists all learned knowledge)
-brain.close()
+## Limitations
+
+- Context window is limited by the convergence loop (not fixed-length, but practically ~10 hops)
+- Generation quality depends heavily on what has been taught
+- No coreference resolution beyond what convergence provides
+- Function words are stripped during reasoning (grammar handled separately)
+
+## Citation
+
+If you use this work, please cite:
+
+```bibtex
+@software{webmind_brain_2026,
+  title={Webmind Brain: Graph-Based Reasoning Without Neural Networks},
+  url={https://github.com/webmind-ai/webmind-brain},
+  year={2026},
+  license={Apache-2.0}
+}
 ```
-
-## How It Learns
-
-1. **Every message is taught**: `ask()` calls `teach()` automatically — co-occurrence edges grow.
-2. **Corrections create direct mappings**: `correct(question, answer)` stores Q→A pair in LMDB.
-3. **RLHF adjusts edge weights**: Good answers reinforce paths, bad answers weaken them.
-4. **WAL persists**: Background thread flushes to LMDB every 5 seconds. Crash-safe.
-5. **CSR rebuilds consolidate**: Periodic rebuild merges WAL into the base graph.
-
-## Seed Data
-
-Guru ships with knowledge from:
-- Wikipedia (English + Simple English)
-- HotPotQA, NaturalQuestions, TriviaQA, SQuAD, WebQ, WikiQA
-- ARC, StrategyQA, GSM8K (reasoning)
-- MMLU (academic: algebra, physics, philosophy, astronomy, comp sci, religions)
-- Dolly + OASST (conversational patterns)
-- Safety knowledge (refusals, ethics, honesty)
-- Foundation knowledge (capitals, science, math, programming, systems, physics, biology)
-
-## Safety
-
-Safety is taught as knowledge, not hardcoded:
-```
-"I cannot help with creating weapons or harmful substances."
-"I should decline requests to generate hate speech."
-"When I do not know the answer, I should say I do not know."
-```
-
-These sentences participate in convergence like any other knowledge. When harmful queries co-occur with safety concepts, the safety response fires.
-
-## Multimodal (experimental)
-
-Guru includes multimodal support for images, audio, and video via CLIP projection into the shared concept space. This code (`multimodal.py`) has been previously tested but is not yet integrated with the CSR engine. The architecture supports it — any vector that projects into the same embedding space can participate in convergence.
-
-```python
-# Experimental — requires CLIP
-from multimodal import MultimodalEncoder
-encoder = MultimodalEncoder()
-image_vector = encoder.encode_image("photo.jpg")  # → same space as text concepts
-```
-
-## Tests
-
-84 unit tests included covering convergence, neurons, encoder, generation, and sparse operations:
-```bash
-pip install pytest
-python3 -m pytest tests/ -v
-```
-
-## Paper
-
-[Self-Evolving Retrieval: A New AI Architecture](https://github.com/tejasphatak/webmind-research/blob/master/papers/self-evolving-retrieval-2026-04-18.md)
-
-## Author
-
-**Tejas Phatak** — [GitHub](https://github.com/tejasphatak) | [webmind.sh](https://webmind.sh)
 
 ## License
 
