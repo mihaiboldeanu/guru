@@ -63,11 +63,14 @@ Supports streaming (`"stream": true`), the `/v1/models` endpoint, and `/health`.
 ## Architecture
 
 ```
-Input -> Tokenize -> Encode (co-occurrence vectors)
-      -> Convergence Loop (multi-hop reasoning in vector space)
-      -> Co-occurrence Search (complementary sparse signal)
-      -> Sentence Disambiguation
-      -> Template or Concept-Chain Output
+Input -> Garbage Filter (heuristic + LSH)
+      -> Tier 1: Q→A Direct Lookup (LRU + LMDB, <1ms)
+      -> Tier 1.5: LSH Semantic Search (O(1) bucket lookup, seed concepts)
+      -> Tier 2: Convergence Loop (multi-hop reasoning over sparse graph)
+             -> Co-occurrence Search (complementary sparse signal)
+             -> Sentence Retrieval (full text from LMDB)
+      -> Confidence Floor (abstain if < 0.15)
+      -> Web Search fallback (DuckDuckGo + Wikipedia)
 ```
 
 Key properties:
@@ -77,6 +80,10 @@ Key properties:
 - **Successor chains**: each word neuron stores its top-10 successors for generation
 - **Confidence tracking**: every neuron has a confidence score that grows when useful and shrinks when not
 - **LSH vocabulary filter**: locality-sensitive hashing over MiniLM embeddings for garbage detection, morphological linking ("gravitational"→"gravity"), vocabulary dedup, and O(1) semantic search
+- **ScaNN backend**: Google's anisotropic vector quantization for faster ANN search (optional, falls back to LSH)
+- **Int8 quantization**: PolarQuant-inspired 4x embedding compression with ~1% accuracy loss
+- **Confidence floor**: abstain rather than return weak convergence results (bad context > no context)
+- **Vocabulary pruning**: score words by convergence contribution, remove low-value entries
 
 ## What It Is Good At
 
