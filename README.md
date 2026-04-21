@@ -145,6 +145,9 @@ image_vector = encoder.encode_image("photo.jpg")  # → same space as text conce
 pip install pytest
 python3 -m pytest tests/ -v
 ```
+## Know Bugs
+Its is not context aware. Right now its more of QA mode.
+
 
 ## Paper
 
