@@ -127,6 +127,25 @@ Safety is taught as knowledge, not hardcoded:
 
 These sentences participate in convergence like any other knowledge. When harmful queries co-occur with safety concepts, the safety response fires.
 
+## Multimodal (experimental)
+
+Guru includes multimodal support for images, audio, and video via CLIP projection into the shared concept space. This code (`multimodal.py`) has been previously tested but is not yet integrated with the CSR engine. The architecture supports it — any vector that projects into the same embedding space can participate in convergence.
+
+```python
+# Experimental — requires CLIP
+from multimodal import MultimodalEncoder
+encoder = MultimodalEncoder()
+image_vector = encoder.encode_image("photo.jpg")  # → same space as text concepts
+```
+
+## Tests
+
+84 unit tests included covering convergence, neurons, encoder, generation, and sparse operations:
+```bash
+pip install pytest
+python3 -m pytest tests/ -v
+```
+
 ## Paper
 
 [Self-Evolving Retrieval: A New AI Architecture](https://github.com/tejasphatak/webmind-research/blob/master/papers/self-evolving-retrieval-2026-04-18.md)
