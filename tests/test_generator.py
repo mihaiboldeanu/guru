@@ -11,16 +11,12 @@ Verifies against HLD spec:
 - Two-speed successor walk (grammar > 0.8 = fast)
 """
 
-import sys
-from pathlib import Path
-
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from neuron import NeuronDB
-from encoder import Encoder
-from convergence import ConvergenceResult, Hop
-from generator import Generator, Template, TemplateStore
+from guru.core.neuron import NeuronDB
+from guru.core.encoder import Encoder
+from guru.core.convergence import ConvergenceResult, Hop
+from guru.core.generator import Generator, Template, TemplateStore
 
 DIM = 300
 
@@ -401,7 +397,7 @@ class TestTemplate:
 class TestGenerationResult:
 
     def test_explain_contains_strategy(self):
-        from generator import GenerationResult
+        from guru.core.generator import GenerationResult
         r = GenerationResult(
             text="hello",
             strategy="template",
@@ -413,7 +409,7 @@ class TestGenerationResult:
         assert "0.8" in exp
 
     def test_explain_with_template(self):
-        from generator import GenerationResult
+        from guru.core.generator import GenerationResult
         t = Template(
             id=0,
             pattern="[X] wrote [Y]",

@@ -4,15 +4,12 @@ Tests for the tool interface — eval, web search, browser, code loop.
 Tests both the tools independently and their integration with a live brain.
 """
 
-import sys
 import os
 import pytest
 import tempfile
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
-
-from tools import CodeEval, WebSearch, BrowserTool, ToolRouter
-from brain import Brain
+from guru.core.tools import CodeEval, WebSearch, BrowserTool, ToolRouter
+from guru.core.brain import Brain
 
 
 # --- Fixtures ---

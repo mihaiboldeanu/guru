@@ -1,129 +1,234 @@
----
-license: apache-2.0
-tags:
-  - graph-reasoning
-  - non-neural
-  - cpu-native
-  - explainable-ai
-  - vector-symbolic
-language:
-  - en
-  - multilingual
-library_name: webmind
-pipeline_tag: text-generation
----
+# Guru
 
-# webmind-brain-v1
+Graph-based reasoning engine. Knowledge stored as an editable co-occurrence graph — not neural network weights. No GPU, no gradient descent, runs on CPU.
 
-A graph-based reasoning engine. Not a neural network. No gradient descent. No GPU required.
+Forked from [tejadabheja/guru](https://huggingface.co/tejadabheja/guru/tree/main).
 
-The brain learns by building a co-occurrence graph over word vectors, then reasons by converging through the graph. Every answer has a traceable source. Knowledge is editable and deletable.
+**Current state:** experimental. Works well for domain-specific knowledge you teach it directly. General knowledge coverage is sparse — ~50% of queries either echo back or fail. Useful as a persistent knowledge base for specific projects, not a general-purpose QA system.
 
-## Quick Start
+## Quick start
 
 ```bash
-pip install numpy fastapi uvicorn lmdb
+# Install
+git clone https://github.com/mihaiboldeanu/guru.git
+cd guru
+uv sync
+
+# Python API
+python -c "
+from guru.services.brain_service import BrainService
+brain = BrainService(db_path='./brain.lmdb')
+brain.teach('Paris is the capital of France')
+brain.flush()
+print(brain.ask('capital of France'))
+brain.close()
+"
+
+# REST API
+uv run guru-serve --port 8000
+
+# MCP server (for Claude, Cursor, etc.)
+uv run guru-mcp --db ./brain.lmdb
 ```
 
+## Installation
+
+```bash
+# Basic
+uv sync
+
+# With MCP tools
+uv sync --extra mcp
+
+# Full (multimodal, web search, dev)
+uv sync --all-extras
+```
+
+## Usage
+
+### Python API
+
 ```python
-from webmind import Brain
+from guru.services.brain_service import BrainService
 
-brain = Brain.from_pretrained("webmind/webmind-brain-v1")
+brain = BrainService(db_path="./my_brain")
 
-# Teach it something
+# Teach facts
 brain.teach("Paris is the capital of France")
 brain.teach("London is the capital of England")
 
-# Ask
+# Ask questions
 result = brain.ask("capital of France")
-print(result["answer"])      # paris capital france
-print(result["confidence"])  # 0.85
-print(result["strategy"])    # convergence / co-occurrence / abstain
+print(result["answer"])       # "paris capital france"
+print(result["confidence"])   # 0.85
+print(result["strategy"])     # "qa_direct" | "sentence_chain" | "abstain"
 
-# Generate fluent text
-gen = brain.generate("Tell me about France", max_tokens=20, temperature=0.7)
-print(gen["text"])
+# Correct answers (creates direct Q→A mapping)
+brain.correct("Who discovered penicillin?", "Alexander Fleming in 1928")
 
-# Save
+# Persist
 brain.flush()
+brain.close()
 ```
 
-## OpenAI-Compatible Server
+### REST API
 
 ```bash
-python serve.py
-# Then:
+# Start server
+uv run guru-serve --port 8000
+
+# Chat completions (OpenAI-compatible)
 curl http://localhost:8000/v1/chat/completions \
   -H "Content-Type: application/json" \
   -d '{"messages": [{"role": "user", "content": "capital of france"}]}'
+
+# Teach
+curl -X POST http://localhost:8000/v1/teach \
+  -H "Content-Type: application/json" \
+  -d '{"sentence": "Tokyo is the capital of Japan"}'
+
+# Health check
+curl http://localhost:8000/health
 ```
 
-Supports streaming (`"stream": true`), the `/v1/models` endpoint, and `/health`.
+Open browser at `http://localhost:8000` for web chat UI.
+
+### Docker
+
+```bash
+docker build -t guru .
+docker run -p 8000:8000 -v brain-data:/data/brain guru
+```
+
+## MCP Server
+
+Run as an [MCP](https://modelcontextprotocol.io) server for Claude Desktop, Cursor, Zed, etc.
+
+```bash
+# Install as tool
+uv tool install guru --with mcp
+
+# Start MCP server
+guru-mcp --db /path/to/brain
+```
+
+Claude Desktop config:
+```json
+{
+  "mcpServers": {
+    "guru": {
+      "command": "guru-mcp",
+      "args": ["--db", "/path/to/brain"]
+    }
+  }
+}
+```
+
+### MCP Tools
+
+| Tool | Description |
+|------|-------------|
+| `ask(query)` | Search knowledge graph for an answer |
+| `teach(sentence, confidence)` | Learn a new fact (persists) |
+| `correct(question, answer)` | Create direct Q→A mapping |
+| `protect(question, answer)` | Create immutable Q→A mapping |
+| `search(topic, max_results)` | Find related concepts |
+| `inspect(topic)` | Inspect what the brain knows |
+| `health()` | Check brain metrics |
+| `forget(word)` | Remove a neuron and its edges |
+| `prune(threshold)` | Remove low-confidence sentences |
+| `heal()` | Rebuild isolated neurons |
+
+## CLI Commands
+
+| Command | Description |
+|---------|-------------|
+| `uv run guru-serve` | Start the API server |
+| `uv run guru-mcp` | Start the MCP server |
+| `uv run guru-build-csr` | Build CSR files from LMDB |
+| `uv run guru-build-seed` | Curate seed dataset |
+| `uv run guru-feed` | Feed data into LMDB |
+| `uv run guru-migrate` | Migrate SQLite → LMDB |
+| `uv run guru-benchmark` | Run benchmarks |
 
 ## Architecture
 
+### Query pipeline
+
 ```
-Input -> Garbage Filter (heuristic + LSH)
-      -> Tier 1: Q→A Direct Lookup (LRU + LMDB, <1ms)
-      -> Tier 1.5: LSH Semantic Search (O(1) bucket lookup, seed concepts)
-      -> Tier 2: Convergence Loop (multi-hop reasoning over sparse graph)
-             -> Co-occurrence Search (complementary sparse signal)
-             -> Sentence Retrieval (full text from LMDB)
-      -> Confidence Floor (abstain if < 0.15)
-      -> Web Search fallback (DuckDuckGo + Wikipedia)
+Query → Tier 1: Q→A Direct Lookup (LRU + LMDB, <1ms)
+      → Tier 2: Convergence Loop (multi-hop graph traversal, ~250ms)
+              → Co-occurrence Search (sparse matrix)
+              → Sentence Retrieval (full text from LMDB)
+      → Confidence Floor (abstain if confidence < 0.15)
+      → Web Search fallback (optional, DuckDuckGo + Wikipedia)
 ```
 
-Key properties:
-- **Co-occurrence graph**: words that appear together pull toward each other in a sparse matrix
-- **Convergence loop**: iteratively search the graph, blending discovered concepts back into the query until the output stabilizes
-- **Dual retrieval**: dense neuron search + sparse co-occurrence search race in parallel
-- **Successor chains**: each word neuron stores its top-10 successors for generation
-- **Confidence tracking**: every neuron has a confidence score that grows when useful and shrinks when not
-- **LSH vocabulary filter**: locality-sensitive hashing over MiniLM embeddings for garbage detection, morphological linking ("gravitational"→"gravity"), vocabulary dedup, and O(1) semantic search
-- **ScaNN backend**: Google's anisotropic vector quantization for faster ANN search (optional, falls back to LSH)
-- **Int8 quantization**: PolarQuant-inspired 4x embedding compression with ~1% accuracy loss
-- **Confidence floor**: abstain rather than return weak convergence results (bad context > no context)
-- **Vocabulary pruning**: score words by convergence contribution, remove low-value entries
+### Knowledge storage
 
-## What It Is Good At
+| Component | Format | Purpose |
+|-----------|--------|---------|
+| CSR graph | 3 memmap files | Co-occurrence edges |
+| LMDB | B-tree database | Neurons, sentences, word mappings |
+| Q→A Map | LRU (50K) + LMDB | Direct question→answer mappings |
+| WAL | In-memory + LMDB | Persistent edge updates |
 
-- Factual Q&A with traceable sources
-- Multi-hop reasoning (convergence crosses concept boundaries)
-- Incremental learning (teach new facts at runtime, no retraining)
-- Honest failure (says "I don't know" when it doesn't converge)
-- Knowledge editing (delete a neuron = delete a fact)
+### Convergence loop
 
-## What It Is Not Good At
+Replaces transformer attention with graph traversal:
 
-- Fluent prose generation (output is concept-oriented, not grammatically polished)
-- Creative writing
-- Long-form text
-- Tasks requiring deep syntactic understanding
+1. Encode query → sparse profile from CSR rows
+2. Hop: find neighbors via sparse matrix-vector multiply
+3. Blend neighbors with query anchor (prevents drift)
+4. Repeat until profile stabilizes or max hops reached
+5. Extract top-K concepts → sentence retrieval → answer
 
-## Training Data
+Mathematically equivalent to Personalized PageRank on the co-occurrence graph.
 
-This model ships empty. It learns from what you teach it. The `from_pretrained` download includes the graph structure and vocabulary but no pre-loaded knowledge.
+## HTTP Endpoints
 
-For evaluation, we tested on HotPotQA (200 train, 50 test) achieving 72% exact match with word neurons + successor chains.
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/v1/chat/completions` | POST | OpenAI-compatible chat |
+| `/v1/completions` | POST | Legacy completions |
+| `/v1/teach` | POST | Teach new knowledge |
+| `/v1/correct` | POST | Correct a Q→A pair |
+| `/v1/protect` | POST | Protect a Q→A pair |
+| `/v1/forget` | POST | Forget a word |
+| `/v1/prune` | POST | Prune low-confidence sentences |
+| `/v1/models` | GET | List available models |
+| `/v1/tools/configure` | POST | Enable/disable tools |
+| `/health` | GET | Health and metrics |
+| `/` | GET | Web chat UI |
 
-## Limitations
+## Known Issues
 
-- Context window is limited by the convergence loop (not fixed-length, but practically ~10 hops)
-- Generation quality depends heavily on what has been taught
-- No coreference resolution beyond what convergence provides
-- Function words are stripped during reasoning (grammar handled separately)
+- **Cold-start accuracy is low** — needs corrections or direct teaching
+- **Question echoes** — if you teach "What is X?" without a definition, it echoes back
+- **No compositional generalization** — cannot chain A→B→C reliably
+- **Undirected edges** — "X capital of Y" == "Y capital of X"
+- **Limited context** — ~10 convergence hops max
+- **Sparse general knowledge** — not a replacement for an LLM or search engine
 
-## Citation
+## Resource Usage
 
-If you use this work, please cite:
+| Resource | Value |
+|----------|-------|
+| CSR on disk | ~54 MB |
+| LMDB on disk | ~1.8 GB |
+| RSS at inference | ~800 MB |
+| GPU required | No |
 
-```bibtex
-@software{webmind_brain_2026,
-  title={Webmind Brain: Graph-Based Reasoning Without Neural Networks},
-  url={https://github.com/webmind-ai/webmind-brain},
-  year={2026},
-  license={Apache-2.0}
-}
+## Project Structure
+
+```
+src/guru/
+├── core/          # Brain, engine, convergence, CSR, encoder
+├── services/      # High-level business logic
+├── api/           # Flask API layer
+├── mcp/           # MCP server
+├── scripts/       # CLI tools
+└── webmind/       # Backward compatibility
 ```
 
 ## License

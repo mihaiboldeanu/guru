@@ -12,14 +12,10 @@ Verifies against HLD spec:
 - Movement decreases toward convergence
 """
 
-import sys
-from pathlib import Path
-
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from neuron import NeuronDB, VECTOR_DIM
-from convergence import ConvergenceLoop, ConvergenceResult, MultiHopConvergence, MultiHopResult
+from guru.core.neuron import NeuronDB, VECTOR_DIM
+from guru.core.convergence import ConvergenceLoop, ConvergenceResult, MultiHopConvergence, MultiHopResult
 
 DIM = 300
 

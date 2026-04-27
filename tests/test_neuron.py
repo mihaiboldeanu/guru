@@ -11,14 +11,11 @@ Verifies against HLD spec:
 - Temporal neurons decay with age
 """
 
-import sys
 import time
-from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from neuron import (
+from guru.core.neuron import (
     CONFIDENCE_BOOST, CONFIDENCE_CAP, CONFIDENCE_DECAY, CONFIDENCE_FLOOR,
     DEFAULT_CONFIDENCE, MAX_PREDECESSORS, MAX_SUCCESSORS, VECTOR_DIM,
     Level, Neuron, NeuronDB,

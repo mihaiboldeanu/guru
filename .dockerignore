@@ -1,0 +1,12 @@
+.venv
+__pycache__
+*.pyc
+.git
+.serena
+.vscode
+*.md
+tests/
+brain.lmdb/
+cooc_csr/
+data/
+.env

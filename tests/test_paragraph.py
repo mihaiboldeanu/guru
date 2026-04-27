@@ -9,14 +9,11 @@ Verifies:
   5. Configurable sentence separator
 """
 
-import sys
 import os
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
-
-from engine import Engine
+from guru.core.engine import Engine
 
 
 def make_engine(tmp_path, seed=42):
@@ -102,7 +99,7 @@ class TestParagraphGeneration:
         engine.teach_sentence("shakespeare wrote macbeth")
 
         # Use custom separator via generator directly
-        from convergence import ConvergenceLoop
+        from guru.core.convergence import ConvergenceLoop
         query_vec = engine.encoder.encode_sentence("shakespeare")
         result = engine.generator.generate_paragraph(
             query_vector=query_vec,

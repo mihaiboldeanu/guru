@@ -13,12 +13,7 @@ logical behavior as the dense convergence loop:
 - Trace is inspectable
 """
 
-import sys
-from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-
-from sparse_convergence import (
+from guru.core.sparse_convergence import (
     SparseConvergenceLoop, SparseMultiHop,
     sparse_cosine, sparse_blend, sparse_norm, sparse_normalize,
     SparseConvergenceResult, SparseMultiHopResult,

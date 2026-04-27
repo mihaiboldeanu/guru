@@ -8,12 +8,11 @@ CLIP model tests are marked with @pytest.mark.slow — they
 download the model on first run (~400MB).
 """
 
-import sys
 import os
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+from guru.core.multimodal import MultimodalEncoder, CLIP_DIM
 
 
 # --- Unit tests for MultimodalEncoder (no model download) ---
@@ -21,12 +20,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
 class TestMultimodalEncoderUnit:
     def test_import_succeeds(self):
         """The multimodal module should import without errors."""
-        from multimodal import MultimodalEncoder, CLIP_DIM
         assert CLIP_DIM == 512
 
     def test_lazy_model_loading(self):
         """Model should not load until first encode call."""
-        from multimodal import MultimodalEncoder
         enc = MultimodalEncoder.__new__(MultimodalEncoder)
         enc._model = None
         enc.model_name = "clip-ViT-B-32"
@@ -42,7 +39,6 @@ class TestMultimodalEncoderUnit:
 class TestMultimodalCLIP:
     @pytest.fixture(scope="class")
     def encoder(self):
-        from multimodal import MultimodalEncoder
         return MultimodalEncoder(device="cpu")
 
     def test_text_encoding_shape(self, encoder):
@@ -126,9 +122,8 @@ class TestMultimodalCLIP:
 class TestEngineMultimodal:
     @pytest.fixture
     def engine(self, tmp_path):
-        from engine import Engine
-        from multimodal import CLIP_DIM
         # Use CLIP dim (512) for multimodal engine
+        from guru.core.engine import Engine
         engine = Engine(data_dir=str(tmp_path), dim=CLIP_DIM)
         return engine
 

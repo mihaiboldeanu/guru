@@ -12,16 +12,14 @@ Verifies:
 
 import json
 import os
-import sys
 import tempfile
 from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from neuron import NeuronDB, VECTOR_DIM
-from generator import TemplateStore
-from encoder import Encoder
+from guru.core.neuron import NeuronDB, VECTOR_DIM
+from guru.core.generator import TemplateStore
+from guru.core.encoder import Encoder
 
 DIM = 300
 
@@ -303,7 +301,7 @@ class TestEndToEndPersistence:
             }
 
             # Session 1: teach
-            from engine import Engine
+            from guru.core.engine import Engine
             engine = Engine(data_dir=tmpdir, dim=DIM)
             engine.load_embeddings_from_dict(enc_vectors)
             engine.teach_sentence("shakespeare wrote hamlet")
@@ -346,7 +344,7 @@ class TestEndToEndPersistence:
             }
 
             # Session 1
-            from engine import Engine
+            from guru.core.engine import Engine
             e1 = Engine(data_dir=tmpdir, dim=DIM)
             e1.load_embeddings_from_dict(enc_vectors)
             e1.teach_sentence("cat sat mat")

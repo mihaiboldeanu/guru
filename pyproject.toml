@@ -1,0 +1,65 @@
+[project]
+name = "guru"
+version = "0.2.0"
+description = "Graph-based reasoning engine. No neural networks. No GPU."
+readme = "README.md"
+license = "Apache-2.0"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24.0",
+    "flask>=3.0.0",
+    "flask-cors>=4.0.0",
+    "lmdb>=1.4.0",
+    "sentence-transformers>=5.4.1",
+    "pillow>=11.3.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=5.0.0",
+]
+mcp = [
+    "mcp>=1.0.0",
+]
+multimodal = [
+    "sentence-transformers>=2.2.0",
+    "Pillow>=10.0.0",
+    "moviepy>=1.0.0",
+    "librosa>=0.10.0",
+]
+tools = [
+    "duckduckgo-search>=6.0.0",
+    "wikipedia>=1.4.0",
+]
+full = [
+    "guru[multimodal,tools,dev,mcp]",
+]
+
+[project.scripts]
+guru = "guru.cli:main"
+guru-serve = "guru.api.app:main"
+guru-mcp = "guru.mcp.server:main"
+guru-build-csr = "guru.scripts.build_csr:main"
+guru-build-seed = "guru.scripts.build_seed:main"
+guru-migrate = "guru.scripts.migrate_to_lmdb:main"
+guru-feed = "guru.scripts.feed:main"
+guru-benchmark = "guru.scripts.benchmark:main"
+guru-teach-conversations = "guru.scripts.teach_conversations:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.layout]
+python-packages = ["src/guru"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/guru"]
+
+[dependency-groups]
+dev = ["pytest>=8.0.0", "pytest-cov>=5.0.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

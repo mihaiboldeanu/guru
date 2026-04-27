@@ -11,13 +11,9 @@ Verifies against HLD spec:
 Uses synthetic vocabulary to avoid downloading GloVe in tests.
 """
 
-import sys
-from pathlib import Path
-
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
-from encoder import Encoder
+from guru.core.encoder import Encoder
 
 DIM = 300
 

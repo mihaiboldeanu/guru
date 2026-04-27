@@ -10,18 +10,15 @@ Verifies:
   6. Multi-strategy evaluation mode
 """
 
-import sys
 import os
 import numpy as np
 import pytest
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
-
-from engine import Engine
-from neuron import NeuronDB
-from generator import Generator, TemplateStore, GenerationResult
-from encoder import Encoder
-from convergence import ConvergenceResult
+from guru.core.engine import Engine
+from guru.core.neuron import NeuronDB
+from guru.core.generator import Generator, TemplateStore, GenerationResult
+from guru.core.encoder import Encoder
+from guru.core.convergence import ConvergenceResult
 
 
 # --- Helpers ---
@@ -157,7 +154,7 @@ class TestContextAccumulation:
         np.testing.assert_array_almost_equal(vec0, query_vec, decimal=5)
 
         # With context, should blend
-        from neuron import Neuron
+        from guru.core.neuron import Neuron
         fake_neuron = Neuron(
             id=1,
             vector=np.random.randn(300).astype(np.float32),
@@ -179,7 +176,7 @@ class TestContextAccumulation:
         query_vec = np.random.randn(300).astype(np.float32)
         query_vec = query_vec / np.linalg.norm(query_vec)
 
-        from neuron import Neuron
+        from guru.core.neuron import Neuron
         # Emit 20 tokens — query weight should floor at 0.4
         emitted = []
         for i in range(20):
@@ -228,7 +225,7 @@ class TestMultiStrategyEval:
             confidence=0.5,
         )
         # Need concepts — let convergence find them
-        from convergence import ConvergenceLoop
+        from guru.core.convergence import ConvergenceLoop
         loop = ConvergenceLoop(engine.db)
         conv_result = loop.converge(query_vec)
 
@@ -251,7 +248,7 @@ class TestMultiStrategyEval:
                               {"S0": "noun", "S1": "noun"})
 
         query_vec = engine.encoder.encode_sentence("capital of france")
-        from convergence import ConvergenceLoop
+        from guru.core.convergence import ConvergenceLoop
         loop = ConvergenceLoop(engine.db)
         conv_result = loop.converge(query_vec)
 
@@ -310,7 +307,7 @@ class TestEdgeCases:
         engine = make_engine(tmp_path)
         engine.teach_sentence("shakespeare wrote hamlet")
 
-        from neuron import Neuron
+        from guru.core.neuron import Neuron
         word_map = engine.db.load_word_mappings()
         concepts = []
         for word in ["shakespeare", "wrote", "hamlet"]:
